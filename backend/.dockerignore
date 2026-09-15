@@ -1,0 +1,8 @@
+vendor
+node_modules
+.git
+storage/app/public/*
+storage/logs/*
+storage/.seeded
+database/database.sqlite
+.env.example
