@@ -30,9 +30,8 @@ export function PublicNav() {
     return () => window.removeEventListener("scroll", check);
   }, []);
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  // Note: the mobile drawer links each call setOpen(false) on click, so the
+  // menu closes on navigation without needing a pathname effect.
 
   return (
     <header
@@ -43,10 +42,10 @@ export function PublicNav() {
           : "bg-transparent"
       )}
     >
-      <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-5 sm:px-6">
+      <div className="grid h-[68px] w-full grid-cols-[1fr_auto_1fr] items-center px-6 sm:px-10">
 
         {/* Logo */}
-        <Link href="/" className="flex-shrink-0 flex items-center">
+        <Link href="/" className="flex-shrink-0 flex items-center justify-self-start">
           <Logo />
         </Link>
 
@@ -72,7 +71,7 @@ export function PublicNav() {
         </nav>
 
         {/* Right side */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-self-end gap-2">
           <ThemeToggle />
 
           <div className="hidden items-center gap-1.5 sm:flex">

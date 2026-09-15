@@ -38,7 +38,11 @@ export default function PortalDocumentsPage() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <Skeleton className="h-40 w-full" />
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-xl" />
+              ))}
+            </div>
           ) : allDocs.length === 0 ? (
             <EmptyState icon={FileText} title="No documents" description="Documents shared with you will appear here." />
           ) : (

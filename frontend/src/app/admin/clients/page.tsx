@@ -8,19 +8,28 @@ import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TableRowSkeleton } from "@/components/ui/Skeleton";
-import { useClients } from "@/lib/hooks";
+import { useClientsList } from "@/lib/hooks";
 import { api } from "@/lib/api";
 import type { Company } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Building2, Plus } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 export default function ClientsPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const { data, isLoading } = useClients(search);
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useClientsList(search, page);
+  const clients = data?.data ?? [];
+  const currentPage = data?.meta.current_page ?? 1;
+  const lastPage = data?.meta.last_page ?? 1;
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    setPage(1); // a new search always starts back at page 1
+  }
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", contact_email: "", contact_phone: "", city: "" });
   const [saving, setSaving] = useState(false);
@@ -32,6 +41,9 @@ export default function ClientsPage() {
       await api.post("/admin/clients", form);
       setOpen(false);
       setForm({ name: "", contact_email: "", contact_phone: "", city: "" });
+      // Broad prefix so both this list's cache key (["admin","clients","list",...])
+      // and the flat useClients() dropdown cache used elsewhere (Cases/Reports
+      // filters, UserFormModal) refresh too.
       qc.invalidateQueries({ queryKey: ["admin", "clients"] });
     } finally {
       setSaving(false);
@@ -82,7 +94,7 @@ export default function ClientsPage() {
         <Input
           placeholder="Search clients…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
         />
       </div>
 
@@ -95,7 +107,7 @@ export default function ClientsPage() {
       ) : (
         <DataTable
           columns={columns}
-          rows={data ?? []}
+          rows={clients}
           onRowClick={(c) => router.push(`/admin/clients/${c.id}`)}
           empty={
             <EmptyState
@@ -106,6 +118,30 @@ export default function ClientsPage() {
             />
           }
         />
+      )}
+
+      {lastPage > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={currentPage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            <ChevronLeft className="h-4 w-4" /> Previous
+          </Button>
+          <span className="text-muted">
+            Page {currentPage} of {lastPage}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={currentPage >= lastPage}
+            onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+          >
+            Next <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="New client company">

@@ -143,8 +143,8 @@ export default function CasesPage() {
             <Input label="Dispute type" value={form.dispute_type} onChange={(e) => setForm({ ...form, dispute_type: e.target.value })} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Claimant" value={form.claimant_name} onChange={(e) => setForm({ ...form, claimant_name: e.target.value })} />
-            <Input label="Respondent" value={form.respondent_name} onChange={(e) => setForm({ ...form, respondent_name: e.target.value })} />
+            <Input label="Referring Party" value={form.claimant_name} onChange={(e) => setForm({ ...form, claimant_name: e.target.value })} />
+            <Input label="Responding Party" value={form.respondent_name} onChange={(e) => setForm({ ...form, respondent_name: e.target.value })} />
           </div>
           <Input label="Amount in dispute (£)" type="number" value={form.amount_in_dispute} onChange={(e) => setForm({ ...form, amount_in_dispute: e.target.value })} />
           <Textarea label="Description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />

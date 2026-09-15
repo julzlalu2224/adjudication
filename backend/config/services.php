@@ -35,4 +35,20 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Frontend application
+    |--------------------------------------------------------------------------
+    |
+    | The Next.js frontend's public origin. Used to build links that point
+    | back at it from backend-generated content (e.g. the password-reset
+    | email) — read via config() rather than env() directly so it stays safe
+    | once configuration is cached.
+    |
+    */
+
+    'frontend' => [
+        'url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    ],
+
 ];

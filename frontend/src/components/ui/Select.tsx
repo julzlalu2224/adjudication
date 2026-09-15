@@ -21,7 +21,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             ref={ref}
             id={id}
             className={cn(
-              "w-full h-10 appearance-none rounded-lg border border-border bg-surface pl-3 pr-9 text-sm text-fg transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent",
+              "peer w-full h-10 appearance-none rounded-lg border border-border bg-surface pl-3 pr-9 text-sm text-fg transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent",
+              "disabled:cursor-not-allowed disabled:border-border/60 disabled:bg-panel/60 disabled:text-muted disabled:opacity-100",
               className
             )}
             {...props}
@@ -32,7 +33,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted peer-disabled:opacity-60" />
         </div>
       </div>
     );

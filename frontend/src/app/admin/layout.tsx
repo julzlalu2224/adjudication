@@ -8,7 +8,10 @@ import {
   Briefcase,
   FileText,
   Users,
+  Bell,
   Settings,
+  BarChart3,
+  History,
 } from "lucide-react";
 
 const nav: NavItem[] = [
@@ -16,6 +19,9 @@ const nav: NavItem[] = [
   { href: "/admin/clients", label: "Clients", icon: Building2 },
   { href: "/admin/cases", label: "Cases", icon: Briefcase },
   { href: "/admin/documents", label: "Documents", icon: FileText },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+  { href: "/admin/activity", label: "Activity", icon: History },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];

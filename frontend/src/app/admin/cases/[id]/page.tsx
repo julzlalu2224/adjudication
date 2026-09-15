@@ -1,27 +1,34 @@
 "use client";
 
-import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Timeline } from "@/components/cases/Timeline";
 import { CaseProgress } from "@/components/cases/CaseProgress";
-import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
-import { DocumentList } from "@/components/documents/DocumentList";
+import { CaseHeader } from "@/components/cases/CaseHeader";
+import { CaseHealthCard } from "@/components/cases/CaseHealthCard";
+import { QuickStats } from "@/components/cases/QuickStats";
+import { NextActions } from "@/components/cases/NextActions";
+import { DocumentGroups } from "@/components/cases/DocumentGroups";
+import { PartyCards } from "@/components/cases/PartyCards";
+import { PartyFormModal } from "@/components/cases/PartyFormModal";
+import { CaseOutcomeCard } from "@/components/cases/CaseOutcomeCard";
+import { CaseSidebar } from "@/components/cases/CaseSidebar";
+import { LifecycleBar } from "@/components/cases/LifecycleBar";
+import { StageWorkspace } from "@/components/cases/StageWorkspace";
 import { DocumentUpload } from "@/components/documents/DocumentUpload";
+import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { useAdminCase } from "@/lib/hooks";
 import { api } from "@/lib/api";
 import { CASE_STATUSES } from "@/lib/constants";
-import { cn, formatDate, formatMoney, titleCase } from "@/lib/utils";
-import type { WorkflowItem } from "@/types";
+import { titleCase } from "@/lib/utils";
+import type { CaseParty, WorkflowItem } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ArrowLeft, Users } from "lucide-react";
-
-const TABS = ["Overview", "Workflow", "Parties", "Documents", "Activity"] as const;
-type Tab = (typeof TABS)[number];
+import { ArrowLeft, CheckCircle2, GitBranch, FileText, Users, Activity, Zap, LayoutGrid, Plus } from "lucide-react";
 
 export default function AdminCaseDetailPage({
   params,
@@ -31,10 +38,40 @@ export default function AdminCaseDetailPage({
   const { id } = use(params);
   const qc = useQueryClient();
   const { data: c, isLoading } = useAdminCase(id);
-  const [tab, setTab] = useState<Tab>("Overview");
+  const [selectedStageId, setSelectedStageId] = useState<number | null>(null);
+  const [partyModalOpen, setPartyModalOpen] = useState(false);
+  const [editingParty, setEditingParty] = useState<CaseParty | null>(null);
+  const [deletePartyTarget, setDeletePartyTarget] = useState<CaseParty | null>(null);
+  const [deletingParty, setDeletingParty] = useState(false);
 
   function refresh() {
     qc.invalidateQueries({ queryKey: ["admin", "case", id] });
+  }
+
+  function addParty() {
+    setEditingParty(null);
+    setPartyModalOpen(true);
+  }
+
+  function editParty(party: CaseParty) {
+    setEditingParty(party);
+    setPartyModalOpen(true);
+  }
+
+  function deleteParty(party: CaseParty) {
+    setDeletePartyTarget(party);
+  }
+
+  async function confirmDeleteParty() {
+    if (!deletePartyTarget) return;
+    setDeletingParty(true);
+    try {
+      await api.delete(`/parties/${deletePartyTarget.id}`);
+      setDeletePartyTarget(null);
+      refresh();
+    } finally {
+      setDeletingParty(false);
+    }
   }
 
   async function changeStatus(status: string) {
@@ -47,212 +84,222 @@ export default function AdminCaseDetailPage({
     refresh();
   }
 
-  if (isLoading || !c) {
-    return <Skeleton className="h-96 w-full rounded-2xl" />;
+  if (isLoading || !c || !c.intelligence) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-6 w-24 rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-20 w-full rounded-2xl" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-96 rounded-2xl lg:col-span-2" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
+      </div>
+    );
   }
+
+  const { health, priority, stats, next_actions: actions, workflow_state, responsibility } = c.intelligence;
+  const items = c.workflow_items ?? [];
+  const currentStage = items.find((i) => i.status === "in_progress");
+  const activeId = selectedStageId ?? currentStage?.id ?? items[0]?.id ?? null;
+  const activeItem = items.find((i) => i.id === activeId) ?? null;
+  const activeState = activeId !== null ? workflow_state?.[activeId] : undefined;
+  const days = stats.days_remaining;
+  const decisionTone: "default" | "amber" | "red" =
+    days === null ? "default" : days < 0 ? "red" : days <= 7 ? "amber" : "default";
 
   return (
     <div>
       {/* Back link */}
       <Link
         href="/admin/cases"
-        className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors"
+        className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Cases
       </Link>
 
-      {/* Header */}
-      <PageHeader
-        title={c.title}
-        description={`${c.case_reference}${c.client_company?.name ? ` · ${c.client_company.name}` : ""}`}
+      {/* Executive header */}
+      <CaseHeader
+        caseData={c}
+        priority={priority}
+        waitingOn={responsibility.waiting_on}
+        decisionTone={decisionTone}
         action={
-          <div className="w-48">
+          <div className="w-full lg:w-52">
             <Select
+              label="Case status"
               value={c.status}
               onChange={(e) => changeStatus(e.target.value)}
-              options={CASE_STATUSES.map((s) => ({
-                value: s,
-                label: titleCase(s),
-              }))}
+              options={CASE_STATUSES.map((s) => ({ value: s, label: titleCase(s) }))}
             />
           </div>
         }
       />
 
-      {/* Progress bar */}
-      <div className="mb-6">
+      {/* Progress */}
+      <div className="mt-6">
         <CaseProgress items={c.workflow_items ?? []} />
       </div>
 
-      {/* Tabs */}
-      <div className="mb-6 flex gap-0.5 overflow-x-auto border-b border-border">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "relative px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer",
-              tab === t ? "text-fg" : "text-muted hover:text-fg"
-            )}
-          >
-            {t}
-            {tab === t && (
-              <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-fg" />
-            )}
-          </button>
-        ))}
+      {/* Quick stats */}
+      <div className="mt-6">
+        <QuickStats stats={stats} />
       </div>
 
-      {/* Overview */}
-      {tab === "Overview" && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
+      {/* Lifecycle bar */}
+      <div className="mt-6">
+        <LifecycleBar
+          items={items}
+          selectedId={activeId ?? undefined}
+          onSelect={setSelectedStageId}
+        />
+      </div>
+
+      {/* Workspace grid: 70 / 30 */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {/* Main column */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Health + Next actions */}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <CaseHealthCard health={health} />
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-muted" /> Next actions
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <NextActions actions={actions} />
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Stage workspace (selected stage) */}
+          {activeItem && activeState && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <LayoutGrid className="h-4 w-4 text-muted" /> Stage workspace
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <StageWorkspace
+                  item={activeItem}
+                  state={activeState}
+                  documents={c.documents ?? []}
+                  parties={c.parties ?? []}
+                  caseId={c.id}
+                  canManage
+                  onChanged={refresh}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Workflow timeline */}
+          <Card>
             <CardHeader>
-              <CardTitle>Case details</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <GitBranch className="h-4 w-4 text-muted" /> Workflow timeline
+              </CardTitle>
+              <span className="text-xs text-muted">
+                {stats.completed_stages}/{stats.total_stages} complete
+              </span>
             </CardHeader>
             <CardContent>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm sm:grid-cols-3">
-                <Field label="Status" value={<StatusBadge status={c.status} />} />
-                <Field label="Stage" value={titleCase(c.stage)} />
-                <Field label="Dispute type" value={c.dispute_type} />
-                <Field label="Claimant" value={c.claimant_name} />
-                <Field label="Respondent" value={c.respondent_name} />
-                <Field label="Adjudicator" value={c.adjudicator_name} />
-                <Field
-                  label="Amount in dispute"
-                  value={formatMoney(c.amount_in_dispute, c.currency)}
-                />
-                <Field label="Contract reference" value={c.contract_reference} />
-                <Field label="Assigned to" value={c.assigned_admin?.name} />
-                {c.description && (
-                  <div className="col-span-full pt-2 border-t border-border">
-                    <dt className="text-xs font-medium uppercase tracking-wide text-muted mb-1.5">
-                      Description
-                    </dt>
-                    <dd className="text-sm text-fg leading-relaxed">
-                      {c.description}
-                    </dd>
-                  </div>
-                )}
-              </dl>
+              <Timeline items={c.workflow_items ?? []} canManage onComplete={completeItem} />
             </CardContent>
           </Card>
 
+          {/* Documents */}
           <Card>
             <CardHeader>
-              <CardTitle>Key dates</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-muted" /> Documents &amp; evidence
+              </CardTitle>
+              <DocumentUpload caseId={c.id} onUploaded={refresh} />
             </CardHeader>
             <CardContent>
-              <dl className="space-y-3.5 text-sm">
-                <Field label="Notice of adjudication" value={formatDate(c.notice_date)} />
-                <Field label="Nomination" value={formatDate(c.nomination_date)} />
-                <Field label="Appointment" value={formatDate(c.appointment_date)} />
-                <Field label="Referral" value={formatDate(c.referral_date)} />
-                <Field label="Response due" value={formatDate(c.response_due_date)} />
-                <Field label="Decision due" value={formatDate(c.decision_due_date)} />
-                <Field label="Decision" value={formatDate(c.decision_date)} />
-              </dl>
+              <DocumentGroups documents={c.documents ?? []} canManage onChange={refresh} />
+            </CardContent>
+          </Card>
+
+          {/* Parties */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-muted" /> Parties
+              </CardTitle>
+              <Button size="sm" onClick={addParty}>
+                <Plus className="h-4 w-4" /> Add party
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <PartyCards
+                parties={c.parties ?? []}
+                canManage
+                onEdit={editParty}
+                onDelete={deleteParty}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Decision & outcome */}
+          <CaseOutcomeCard caseData={c} onSaved={refresh} />
+
+          {/* Activity */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-muted" /> Activity history
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ActivityFeed items={c.activities ?? []} />
             </CardContent>
           </Card>
         </div>
-      )}
 
-      {/* Workflow */}
-      {tab === "Workflow" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Workflow timeline</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Timeline
-              items={c.workflow_items ?? []}
-              canManage
-              onComplete={completeItem}
-            />
-          </CardContent>
-        </Card>
-      )}
+        {/* Sticky sidebar */}
+        <CaseSidebar
+          caseData={c}
+          responsibility={responsibility}
+          quickActions={
+            <>
+              <DocumentUpload caseId={c.id} onUploaded={refresh} />
+              {currentStage && (
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start"
+                  onClick={() => completeItem(currentStage)}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Complete: {currentStage.title}
+                </Button>
+              )}
+            </>
+          }
+        />
+      </div>
 
-      {/* Parties */}
-      {tab === "Parties" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted" />
-              Parties
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {(c.parties ?? []).length === 0 ? (
-              <p className="text-sm text-muted">No parties recorded.</p>
-            ) : (
-              <ul className="divide-y divide-border -mx-6">
-                {c.parties?.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-center justify-between gap-4 px-6 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-fg">{p.name}</p>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {p.organisation}
-                        {p.email ? ` · ${p.email}` : ""}
-                      </p>
-                    </div>
-                    <StatusBadge status="neutral" label={titleCase(p.role)} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <PartyFormModal
+        key={`${partyModalOpen}-${editingParty?.id ?? "new"}`}
+        open={partyModalOpen}
+        onClose={() => setPartyModalOpen(false)}
+        caseId={c.id}
+        party={editingParty}
+        onSaved={refresh}
+      />
 
-      {/* Documents */}
-      {tab === "Documents" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Documents</CardTitle>
-            <DocumentUpload caseId={c.id} onUploaded={refresh} />
-          </CardHeader>
-          <CardContent>
-            <DocumentList
-              documents={c.documents ?? []}
-              canManage
-              onChange={refresh}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Activity */}
-      {tab === "Activity" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ActivityFeed items={c.activities ?? []} />
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-}: {
-  label: string;
-  value?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-muted mb-1">
-        {label}
-      </dt>
-      <dd className="font-medium text-fg">{value || <span className="text-subtle font-normal">—</span>}</dd>
+      <ConfirmDialog
+        open={!!deletePartyTarget}
+        onClose={() => setDeletePartyTarget(null)}
+        onConfirm={confirmDeleteParty}
+        loading={deletingParty}
+        title="Remove party"
+        description={`Remove "${deletePartyTarget?.name}" from this case?`}
+        confirmLabel="Remove"
+      />
     </div>
   );
 }

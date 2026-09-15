@@ -31,6 +31,13 @@ const statusTone: Record<string, Tone> = {
   completed: "green",
   overdue: "red",
   not_applicable: "neutral",
+  // Pre-Adjudication assessment statuses — a staff-recorded outcome, never
+  // a system-determined legal conclusion (see CaseAdjudicationAssessment).
+  in_review: "blue",
+  further_information_required: "amber",
+  potential_issue_identified: "amber",
+  ready_to_proceed: "green",
+  do_not_proceed_manual_decision: "red",
 };
 
 export function StatusBadge({

@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { TableRowSkeleton } from "@/components/ui/Skeleton";
 import { usePortalCases } from "@/lib/hooks";
 import { formatDate, titleCase } from "@/lib/utils";
 import type { AdjudicationCase } from "@/types";
@@ -27,7 +27,11 @@ export default function PortalCasesPage() {
     <div>
       <PageHeader title="My Cases" description="Adjudication cases for your company." />
       {isLoading ? (
-        <Skeleton className="h-64 w-full" />
+        <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <TableRowSkeleton key={i} cols={5} />
+          ))}
+        </div>
       ) : (
         <DataTable
           columns={columns}

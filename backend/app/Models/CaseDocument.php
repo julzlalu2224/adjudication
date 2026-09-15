@@ -12,9 +12,9 @@ class CaseDocument extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'case_id', 'uploaded_by', 'title', 'description', 'category', 'document_type',
+        'case_id', 'workflow_item_id', 'uploaded_by', 'title', 'description', 'category', 'document_type',
         'visibility', 'original_filename', 'stored_filename', 'file_path',
-        'mime_type', 'file_size', 'version', 'metadata',
+        'mime_type', 'file_size', 'version', 'upload_status', 'metadata',
     ];
 
     protected $hidden = ['file_path', 'stored_filename'];
@@ -31,6 +31,11 @@ class CaseDocument extends Model
     public function case(): BelongsTo
     {
         return $this->belongsTo(AdjudicationCase::class, 'case_id');
+    }
+
+    public function workflowItem(): BelongsTo
+    {
+        return $this->belongsTo(CaseWorkflowItem::class, 'workflow_item_id');
     }
 
     public function uploader(): BelongsTo

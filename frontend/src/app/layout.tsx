@@ -29,9 +29,11 @@ export const metadata: Metadata = {
 const themeScript = `
 (function() {
   try {
-    var t = localStorage.getItem('adj_theme');
-    var d = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (d) document.documentElement.classList.add('dark');
+    // Light mode is the default. Dark mode only applies when the user has
+    // explicitly opted in via the theme toggle.
+    if (localStorage.getItem('adj_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
   } catch (e) {}
 })();
 `;

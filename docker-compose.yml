@@ -54,6 +54,35 @@ services:
     networks:
       - adj
 
+  # Runs Laravel's scheduler (deadlines:mark-overdue, and future scheduled
+  # tasks) via `schedule:work` — a long-running process, isolated from the
+  # backend/php-fpm container so a scheduler failure never affects the API.
+  # Not used in production VM/Forge-style deployments — see README.
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: adj_scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-adjudication}
+      DB_USERNAME: ${DB_USERNAME:-adjudication}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+      REDIS_HOST: redis
+      SKIP_MIGRATIONS: "true"
+    volumes:
+      - ./backend:/var/www/html
+    networks:
+      - adj
+
   frontend:
     build:
       context: ./frontend

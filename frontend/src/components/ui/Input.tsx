@@ -20,6 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           id={id}
           className={cn(
             "w-full h-10 rounded-lg border border-border bg-surface px-3 text-sm text-fg placeholder:text-muted transition-colors focus:outline-none focus:ring-2 focus:ring-fg/30 focus:border-transparent",
+            "disabled:cursor-not-allowed disabled:border-border/60 disabled:bg-panel/60 disabled:text-muted disabled:opacity-100",
             error && "border-danger focus:ring-danger/40",
             className
           )}
@@ -52,6 +53,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={id}
           className={cn(
             "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted transition-colors focus:outline-none focus:ring-2 focus:ring-fg/30 focus:border-transparent",
+            "disabled:cursor-not-allowed disabled:border-border/60 disabled:bg-panel/60 disabled:text-muted disabled:opacity-100",
             error && "border-danger focus:ring-danger/40",
             className
           )}

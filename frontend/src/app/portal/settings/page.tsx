@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { useAuthStore } from "@/store/authStore";
 
 export default function PortalSettingsPage() {
@@ -20,14 +21,15 @@ export default function PortalSettingsPage() {
             <Input label="Job title" defaultValue={user?.job_title ?? ""} readOnly />
           </CardContent>
         </Card>
+        <ChangePasswordCard />
         <Card>
           <CardHeader><CardTitle>Your company</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <Input label="Company" defaultValue={user?.company?.name ?? ""} readOnly />
             <Input label="Contact email" defaultValue={user?.company?.contact_email ?? ""} readOnly />
-            <p className="text-xs text-muted">
+            <div className="rounded-xl border border-border bg-panel/60 p-4 text-sm text-muted">
               To update your details, please contact your case manager.
-            </p>
+            </div>
           </CardContent>
         </Card>
       </div>

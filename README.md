@@ -50,12 +50,15 @@ The login page has one-click buttons to fill these in.
 adjudication/
 ├── backend/            # Laravel 12 API
 │   ├── app/
-│   │   ├── Http/Controllers/Api/   # Auth, Admin/*, Portal/*, CaseDocument, CaseWorkflow
+│   │   ├── Http/Controllers/Api/   # Auth, Contact, Admin/* (incl. Activity, Users), Portal/*,
+│   │   │                          # CaseDocument, CaseParty, CaseWorkflow, CaseAdjudicationAssessment, Search
 │   │   ├── Http/Requests/          # Form Request validation
 │   │   ├── Http/Resources/         # API Resources (consistent JSON)
-│   │   ├── Models/                 # Company, AdjudicationCase, CaseParty, ...
+│   │   ├── Mail/                   # ContactMessageMail
+│   │   ├── Models/                 # Company, AdjudicationCase, CaseParty, CaseAdjudicationAssessment, ...
 │   │   ├── Policies/               # Authorization (clients <-> own cases only)
-│   │   └── Services/               # CaseReference, ActivityLog, FileStorage, CaseWorkflow, Deadline
+│   │   └── Services/               # CaseReference, ActivityLog, FileStorage, CaseWorkflow, Deadline,
+│   │                                # UserManagement, PreAdjudicationAssessment, Search, Reporting
 │   ├── database/migrations/        # companies, cases, case_parties, ...
 │   └── database/seeders/           # roles/permissions + demo data
 ├── frontend/           # Next.js 16 app
@@ -100,9 +103,90 @@ a flexible set of `case_workflow_items` seeded from the 14 default adjudication 
 Files are stored on the private `local` disk and are **never** exposed by path —
 downloads stream through an authorized controller action (`/api/documents/{id}/download`).
 
+### Pre-Adjudication assessment
+Before a case can leave the **Pre-Adjudication** stage, staff record facts and a
+preliminary basis on a `case_adjudication_assessments` row (dispute classification,
+contract review, adjudication-clause review, separate agreement, assessment basis) and
+an authorised staff member must **confirm** it. **Confirmed is not the same as ready to
+proceed** — a confirmed assessment can still be `potential_issue_identified` or
+`do_not_proceed_manual_decision`, both of which remain blocked from normal progression.
+Only a confirmed assessment with `assessment_status = ready_to_proceed` allows the stage
+to complete normally; anything else requires a staff **force-complete** with a recorded
+reason (an exceptional, audited override, not a routine action). None of this is
+automated legal advice — it is a structured record of a human decision.
+
+### Workflow, checklists & documents
+Each case's 14-stage workflow (`CaseWorkflowService`) can gate a stage behind a
+checklist and/or required documents; a stage only completes normally once both are
+satisfied (or Pre-Adjudication's assessment rule above, for that one stage). Documents
+have a `client_visible`/`admin_only`/`shared` visibility and are streamed through an
+authorized download action — never exposed by path. `deadlines:mark-overdue` flags
+workflow items past their deadline every 5 minutes.
+
 ### Activity log
-Important actions (case created/updated, stage completed, document uploaded, login…)
-are written to `activity_logs` via `ActivityLogService` and shown on the case detail page.
+Important actions (case created/updated, stage completed, document uploaded, login,
+password change/reset…) are written to `activity_logs` via `ActivityLogService`, shown
+on the case detail page, and — for staff — visible platform-wide at `/admin/activity`
+(paginated, newest first; never exposes raw field diffs, tokens, or passwords).
+
+### Notifications, search, reporting, dashboard
+A simple per-user notification centre, a global search scoped to the caller's
+role/company, several open-cases/deadline/outcome reports for staff, and role-specific
+dashboards (operational for staff, action-oriented for clients) round out day-to-day use
+of the platform.
+
+### Client portal
+Clients can view their own company's cases, permitted workflow status, and
+`client_visible`/`shared` documents; upload documents into categories the current
+workflow stage allows; see their notifications; search within their own company's data;
+and change their own password. They cannot see another company's cases, internal
+staff-only assessment detail, or any admin/User-Management surface.
+
+### Authentication & account recovery
+Sanctum bearer tokens (no cookies/CSRF). Beyond login/logout: authenticated
+self-service password change, and a public forgot/reset-password flow built on
+Laravel's standard password broker — both **revoke every existing token** for the
+account (a password change/reset assumes the old one may be compromised). A
+deactivated or soft-deleted account can't gain access via either password change or a
+still-valid reset link. Login, password-reset-request and reset-password are all
+rate-limited server-side. There is currently no email verification, MFA, OAuth, or
+global Sanctum token expiry (`sanctum.expiration` is `null`) — session lifetime is
+managed entirely through the revocation points above, not a TTL.
+
+### Public Contact form
+`/contact` submits to a real backend endpoint (`POST /api/contact`), rate-limited,
+which emails the configured `CONTACT_RECIPIENT_EMAIL` via Laravel Mail with the
+visitor's address set as Reply-To. No inquiry is persisted to the database. See
+**Mail configuration** below for how outgoing mail (this and password-reset emails) is
+actually delivered.
+
+### Mail configuration
+Set via standard Laravel `MAIL_*` env vars (`config/mail.php` is the unmodified
+Laravel stub — smtp/ses/postmark/resend are all available, driven entirely by env, so
+adding a real provider in production needs no code change):
+
+| Variable                  | Purpose                                              |
+| -------------------------- | ----------------------------------------------------|
+| `MAIL_MAILER`              | Transport. Local/dev default: `log` (mail is written to `storage/logs/laravel.log`, not actually sent). |
+| `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | Sender identity on outgoing mail. |
+| `CONTACT_RECIPIENT_EMAIL`  | Where public Contact form submissions are delivered — independent of `MAIL_FROM_ADDRESS`. |
+| `FRONTEND_URL`             | The Next.js origin; used to build the password-reset link so it points at the frontend's `/reset-password` page, not a Laravel web route. |
+
+**No external mail provider is configured in this repository** — development mail is
+inspected via the `log` driver. Production deployment needs real `MAIL_*` values (and
+optionally `CONTACT_RECIPIENT_EMAIL`) supplied through environment configuration only.
+
+### Scheduled tasks
+`deadlines:mark-overdue` (flags workflow items past their deadline) runs every 5 minutes.
+
+- **Docker/local**: a dedicated `scheduler` service runs `php artisan schedule:work` —
+  a long-running process, isolated from the `backend`/php-fpm container so a scheduler
+  failure never affects the API. Nothing to configure; it starts with `docker compose up`.
+- **Traditional VM / Forge-style production** (no Docker): don't run `schedule:work` as a
+  background process — use a real system cron entry instead:
+  ```bash
+  * * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1
+  ```
 
 ---
 
@@ -131,21 +215,33 @@ npm run dev -- --port 3001
 
 ## Key API endpoints
 
+Grouped by area rather than listed exhaustively — see `backend/routes/api.php` for the
+full, current list.
+
 ```
-POST   /api/auth/login           GET /api/auth/me           POST /api/auth/logout
+Auth              POST /api/auth/login              GET  /api/auth/me
+                  POST /api/auth/logout              PUT  /api/auth/password        (self, authenticated)
+Password recovery POST /api/auth/forgot-password     POST /api/auth/reset-password  (public, rate-limited)
 
-GET    /api/admin/dashboard
-GET    /api/admin/clients        POST /api/admin/clients    GET/PUT/DELETE /api/admin/clients/{id}
-GET    /api/admin/cases          POST /api/admin/cases      GET/PUT/DELETE /api/admin/cases/{case}
-GET    /api/admin/users
+Admin             GET  /api/admin/dashboard          GET  /api/admin/activity       (staff-only, paginated)
+Clients           GET/POST/PUT/DELETE /api/admin/clients[/{id}]
+Cases             GET/POST/PUT/DELETE /api/admin/cases[/{case}]
+Users             GET/POST/PUT /api/admin/users[/{user}]   POST .../activate|deactivate
+Reports           GET  /api/admin/reports/{report}          GET .../{report}/export (CSV)
 
-GET    /api/portal/dashboard
-GET    /api/portal/cases         GET /api/portal/cases/{case}
+Portal (client)   GET  /api/portal/dashboard         GET  /api/portal/cases[/{case}]
 
-GET    /api/cases/{case}/documents          POST /api/cases/{case}/documents
-GET    /api/documents/{document}/download   DELETE /api/documents/{document}
-GET    /api/cases/{case}/workflow           POST /api/cases/{case}/workflow
-PUT    /api/case-workflow-items/{item}
+Workflow          GET/POST /api/cases/{case}/workflow        PUT /api/case-workflow-items/{item}
+                  POST /api/case-workflow-items/{item}/checklist
+Assessment        GET/PUT  /api/cases/{case}/assessment      POST .../confirm | /reopen
+Parties           POST /api/cases/{case}/parties     PUT/DELETE /api/parties/{party}
+Documents         GET/POST /api/cases/{case}/documents
+                  GET  /api/documents/{document}/download    DELETE /api/documents/{document}
+
+Notifications     GET  /api/notifications            POST /api/notifications/{id}/read | /read-all
+Search            GET  /api/search                   (scoped to the caller's role/company)
+
+Contact           POST /api/contact                  (public, rate-limited)
 ```
 
 ---

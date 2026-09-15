@@ -4,40 +4,38 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ActivityLogResource;
-use App\Http\Resources\CaseResource;
-use App\Http\Resources\CaseWorkflowItemResource;
+use App\Http\Resources\CaseDocumentResource;
+use App\Http\Resources\NotificationResource;
 use App\Models\ActivityLog;
 use App\Models\AdjudicationCase;
-use App\Services\DeadlineService;
+use App\Models\Notification;
+use App\Services\DashboardService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(DeadlineService $deadlines): JsonResponse
+    public function __construct(private DashboardService $dashboard) {}
+
+    public function index(Request $request): JsonResponse
     {
-        $stats = [
-            'active_cases' => AdjudicationCase::active()->count(),
-            'awaiting_response' => AdjudicationCase::where('status', 'awaiting_response')->count(),
-            'decisions_due_soon' => AdjudicationCase::whereNotNull('decision_due_date')
-                ->whereBetween('decision_due_date', [now()->toDateString(), now()->addDays(14)->toDateString()])
-                ->count(),
-            'total_cases' => AdjudicationCase::count(),
-        ];
-
-        $recentCases = AdjudicationCase::with('clientCompany', 'assignedAdmin')
-            ->latest('updated_at')
-            ->limit(6)
-            ->get();
-
-        $upcomingDeadlines = $deadlines->upcoming(AdjudicationCase::query(), 8);
-
-        $recentActivity = ActivityLog::with('user')->latest()->limit(10)->get();
+        $caseQuery = AdjudicationCase::query();
+        $activeCases = $this->dashboard->activeCases($caseQuery);
 
         return response()->json([
-            'stats' => $stats,
-            'recent_cases' => CaseResource::collection($recentCases),
-            'upcoming_deadlines' => CaseWorkflowItemResource::collection($upcomingDeadlines),
-            'recent_activity' => ActivityLogResource::collection($recentActivity),
+            'needs_attention' => $this->dashboard->needsAttention($activeCases),
+            'waiting_on' => $this->dashboard->waitingOn($activeCases),
+            'my_work' => $this->dashboard->myWork($activeCases, $request->user()->id),
+            'upcoming_decisions' => $this->dashboard->upcomingDecisions($activeCases),
+            'recent_client_uploads' => CaseDocumentResource::collection(
+                $this->dashboard->recentClientUploads($caseQuery)
+            ),
+            'recent_activity' => ActivityLogResource::collection(
+                ActivityLog::with('user')->latest()->limit(8)->get()
+            ),
+            'recent_notifications' => NotificationResource::collection(
+                Notification::where('user_id', $request->user()->id)->latest()->limit(5)->get()
+            ),
         ]);
     }
 }

@@ -9,8 +9,12 @@ use App\Http\Resources\CaseResource;
 use App\Models\AdjudicationCase;
 use App\Models\Company;
 use App\Services\ActivityLogService;
+use App\Services\CaseHealthService;
 use App\Services\CaseReferenceService;
 use App\Services\CaseWorkflowService;
+use App\Services\NextActionService;
+use App\Services\ResponsibilityService;
+use App\Services\StageValidationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +24,10 @@ class CaseController extends Controller
         private ActivityLogService $activity,
         private CaseReferenceService $references,
         private CaseWorkflowService $workflow,
+        private CaseHealthService $health,
+        private NextActionService $nextActions,
+        private StageValidationService $validation,
+        private ResponsibilityService $responsibility,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -66,10 +74,35 @@ class CaseController extends Controller
 
         $case->load([
             'clientCompany', 'assignedAdmin', 'parties', 'workflowItems',
-            'documents.uploader', 'activities.user',
+            'documents.uploader.roles', 'activities.user',
         ]);
 
-        return (new CaseResource($case))->response();
+        return (new CaseResource($case))->additional([
+            'meta' => [
+                'health' => $this->health->health($case),
+                'priority' => $this->health->priority($case),
+                'stats' => $this->health->stats($case),
+                'next_actions' => $this->nextActions->for($case),
+                'workflow_state' => $this->workflowState($case),
+                'responsibility' => $this->responsibility->summary($case),
+            ],
+        ])->response();
+    }
+
+    /**
+     * Per-stage operational state keyed by workflow item id. Documents are
+     * already loaded on $case, so we reuse them (no N+1) by binding the case
+     * relation onto each item before validating.
+     *
+     * @return array<int, mixed>
+     */
+    private function workflowState(AdjudicationCase $case): array
+    {
+        return $case->workflowItems->mapWithKeys(function ($item) use ($case) {
+            $item->setRelation('case', $case);
+
+            return [$item->id => $this->validation->state($item)];
+        })->all();
     }
 
     public function update(UpdateCaseRequest $request, AdjudicationCase $case): JsonResponse

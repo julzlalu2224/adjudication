@@ -7,6 +7,8 @@ use App\Models\CaseWorkflowItem;
 
 class CaseWorkflowService
 {
+    public function __construct(private NotificationService $notifications) {}
+
     /**
      * Canonical adjudication workflow stages. Kept here so the default workflow
      * can be edited or extended without touching migrations or controllers.
@@ -75,5 +77,14 @@ class CaseWorkflowService
         } else {
             $case->update(['stage' => 'closed', 'status' => 'closed']);
         }
+
+        // Emit a notification to the case recipients (reuses the 3a foundation).
+        $this->notifications->notifyCase(
+            $case,
+            'stage.completed',
+            "Stage completed: {$item->title}",
+            "The \"{$item->title}\" stage was completed on {$case->case_reference}.",
+            $userId,
+        );
     }
 }

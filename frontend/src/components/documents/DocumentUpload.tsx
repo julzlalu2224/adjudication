@@ -5,24 +5,39 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
 import { api } from "@/lib/api";
-import { DOCUMENT_CATEGORIES, DOCUMENT_VISIBILITY } from "@/lib/constants";
-import { titleCase } from "@/lib/utils";
+import { CLIENT_UPLOAD_CATEGORIES, DOCUMENT_CATEGORIES, DOCUMENT_VISIBILITY } from "@/lib/constants";
+import { cn, titleCase } from "@/lib/utils";
+import { useAuthStore } from "@/store/authStore";
 import { useState } from "react";
 import { Upload } from "lucide-react";
 
 export function DocumentUpload({
   caseId,
   onUploaded,
+  workflowItemId,
+  defaultCategory,
+  label = "Upload",
+  size = "sm",
 }: {
   caseId: number;
   onUploaded?: () => void;
+  /** When set, the document is linked to this workflow stage. */
+  workflowItemId?: number;
+  defaultCategory?: string;
+  label?: string;
+  size?: "sm" | "md";
 }) {
+  const isStaff = useAuthStore((s) => s.isStaff());
+  const categoryOptions = isStaff ? DOCUMENT_CATEGORIES : CLIENT_UPLOAD_CATEGORIES;
+
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [form, setForm] = useState({
     title: "",
-    category: "general",
+    category: defaultCategory && (categoryOptions as readonly string[]).includes(defaultCategory)
+      ? defaultCategory
+      : categoryOptions[0],
     visibility: "admin_only",
   });
 
@@ -37,12 +52,19 @@ export function DocumentUpload({
       fd.append("category", form.category);
       fd.append("document_type", form.category);
       fd.append("visibility", form.visibility);
+      if (workflowItemId) fd.append("workflow_item_id", String(workflowItemId));
       await api.post(`/cases/${caseId}/documents`, fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setOpen(false);
       setFile(null);
-      setForm({ title: "", category: "general", visibility: "admin_only" });
+      setForm({
+        title: "",
+        category: defaultCategory && (categoryOptions as readonly string[]).includes(defaultCategory)
+          ? defaultCategory
+          : categoryOptions[0],
+        visibility: "admin_only",
+      });
       onUploaded?.();
     } finally {
       setSaving(false);
@@ -51,8 +73,8 @@ export function DocumentUpload({
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <Upload className="h-4 w-4" /> Upload
+      <Button size={size} onClick={() => setOpen(true)}>
+        <Upload className="h-4 w-4" /> {label}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Upload document">
         <form onSubmit={upload} className="space-y-4">
@@ -71,20 +93,27 @@ export function DocumentUpload({
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={cn("grid gap-4", isStaff && "sm:grid-cols-2")}>
             <Select
               label="Category"
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
-              options={DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: titleCase(c) }))}
+              options={categoryOptions.map((c) => ({ value: c, label: titleCase(c) }))}
             />
-            <Select
-              label="Visibility"
-              value={form.visibility}
-              onChange={(e) => setForm({ ...form, visibility: e.target.value })}
-              options={DOCUMENT_VISIBILITY.map((v) => ({ value: v, label: titleCase(v) }))}
-            />
+            {isStaff && (
+              <Select
+                label="Visibility"
+                value={form.visibility}
+                onChange={(e) => setForm({ ...form, visibility: e.target.value })}
+                options={DOCUMENT_VISIBILITY.map((v) => ({ value: v, label: titleCase(v) }))}
+              />
+            )}
           </div>
+          {!isStaff && (
+            <p className="text-xs text-muted">
+              Your upload will be shared with the case team.
+            </p>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" loading={saving}>Upload</Button>

@@ -29,7 +29,7 @@ const services = [
   {
     icon: Clock,
     title: "Deadline tracking",
-    desc: "Every statutory deadline tracked in your portal with automatic reminders. Nothing slips through.",
+    desc: "Every statutory deadline tracked in your portal with real-time status and overdue alerts.",
   },
   {
     icon: ShieldCheck,

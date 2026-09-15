@@ -31,7 +31,18 @@ class CaseDocumentPolicy
 
     public function delete(User $user, CaseDocument $document): bool
     {
-        // Only staff may delete documents in the MVP.
-        return $user->isStaff();
+        if ($user->isStaff()) {
+            return true;
+        }
+
+        // Clients may delete only their own upload, and only while the linked
+        // workflow stage (if any) has not been completed.
+        if (! $user->isClient() || $document->uploaded_by !== $user->id) {
+            return false;
+        }
+
+        $stage = $document->workflowItem;
+
+        return ! $stage || $stage->status !== 'completed';
     }
 }

@@ -29,8 +29,13 @@ echo "Database is up."
 # Run migrations, then seed. Seeders are idempotent (firstOrCreate), so this is
 # safe to run on every boot — and it correctly re-seeds a fresh database without
 # relying on a filesystem marker (which would survive `docker compose down -v`).
-php artisan migrate --force
-php artisan db:seed --force
+# The scheduler container sets SKIP_MIGRATIONS=true so it doesn't race the
+# backend container's own migrate/seed on simultaneous boot — the backend
+# container is unaffected, since this variable is unset there.
+if [ "$SKIP_MIGRATIONS" != "true" ]; then
+    php artisan migrate --force
+    php artisan db:seed --force
+fi
 
 php artisan storage:link || true
 

@@ -2,7 +2,7 @@
 
 import { cn, formatDate } from "@/lib/utils";
 import type { WorkflowItem } from "@/types";
-import { Check, Clock, AlertTriangle, MinusCircle, Circle } from "lucide-react";
+import { Check, Clock, AlertTriangle, MinusCircle, Circle, User } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const statusConfig: Record<
@@ -129,14 +129,21 @@ export function Timeline({
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p
-                    className={cn(
-                      "text-sm font-semibold leading-snug",
-                      na ? "text-muted line-through" : "text-fg"
+                  <div className="flex items-center gap-2">
+                    <p
+                      className={cn(
+                        "text-sm font-semibold leading-snug",
+                        na ? "text-muted line-through" : "text-fg"
+                      )}
+                    >
+                      {item.title}
+                    </p>
+                    {item.status === "in_progress" && (
+                      <span className="rounded-full bg-fg px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-background">
+                        Current
+                      </span>
                     )}
-                  >
-                    {item.title}
-                  </p>
+                  </div>
                 </div>
                 <span
                   className={cn(
@@ -171,7 +178,8 @@ export function Timeline({
                   </span>
                 )}
                 {item.responsible_party && (
-                  <span className="text-xs text-muted">
+                  <span className="inline-flex items-center gap-1 text-xs text-muted">
+                    <User className="h-3 w-3" />
                     {item.responsible_party}
                   </span>
                 )}

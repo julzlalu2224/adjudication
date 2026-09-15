@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -27,6 +28,7 @@ class AdjudicationCase extends Model
         'notice_date', 'nomination_date', 'appointment_date', 'referral_date',
         'response_due_date', 'reply_due_date', 'decision_due_date', 'decision_date',
         'amount_in_dispute', 'currency', 'metadata',
+        'outcome', 'amount_awarded', 'costs_awarded', 'settlement_status', 'case_summary',
     ];
 
     protected function casts(): array
@@ -42,6 +44,8 @@ class AdjudicationCase extends Model
             'decision_due_date' => 'date',
             'decision_date' => 'date',
             'amount_in_dispute' => 'decimal:2',
+            'amount_awarded' => 'decimal:2',
+            'costs_awarded' => 'decimal:2',
             'metadata' => 'array',
         ];
     }
@@ -84,6 +88,16 @@ class AdjudicationCase extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(ActivityLog::class, 'case_id')->latest();
+    }
+
+    /**
+     * The Pre-Adjudication intake & eligibility assessment (one per case).
+     * May be null until PreAdjudicationAssessmentService::forCase() first
+     * creates it.
+     */
+    public function assessment(): HasOne
+    {
+        return $this->hasOne(CaseAdjudicationAssessment::class, 'case_id');
     }
 
     public function scopeActive($query)

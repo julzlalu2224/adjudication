@@ -63,10 +63,10 @@ const services = [
   {
     icon: Clock,
     title: "Deadline and timeline tracking",
-    desc: "Every statutory deadline is tracked in your portal with reminders, so nothing is ever missed. The 28-day clock starts from referral — we know exactly where every case stands.",
+    desc: "Every statutory deadline is tracked in your portal with real-time status and overdue alerts. The 28-day clock starts from referral — we know exactly where every case stands.",
     detail: [
       "Real-time deadline dashboard",
-      "Automatic reminders before key dates",
+      "Automatic overdue alerts",
       "Extension tracking and notices",
       "Timetable adjustments documented",
     ],

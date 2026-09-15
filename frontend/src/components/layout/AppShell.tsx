@@ -2,6 +2,8 @@
 
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { NotificationBell } from "./NotificationBell";
+import { GlobalSearchBar } from "./GlobalSearchBar";
 import { useAuthStore } from "@/store/authStore";
 import { cn, initials, titleCase } from "@/lib/utils";
 import Link from "next/link";
@@ -135,7 +137,11 @@ export function AppShell({
           <div className="lg:hidden">
             <Logo showText={false} />
           </div>
+          <div className="hidden flex-1 justify-center sm:flex">
+            <GlobalSearchBar />
+          </div>
           <div className="ml-auto flex items-center gap-2">
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </header>

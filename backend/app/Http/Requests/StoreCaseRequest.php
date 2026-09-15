@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,8 +16,12 @@ class StoreCaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'client_company_id' => ['required', 'exists:companies,id'],
-            'assigned_admin_id' => ['nullable', 'exists:users,id'],
+            'client_company_id' => ['required', Rule::exists('companies', 'id')->where('type', 'client')],
+            'assigned_admin_id' => ['nullable', 'exists:users,id', function ($attribute, $value, $fail) {
+                if ($value && ! User::find($value)?->isStaff()) {
+                    $fail('The assigned admin must be a staff user.');
+                }
+            }],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'dispute_type' => ['nullable', 'string', 'max:120'],
